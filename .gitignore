@@ -1,0 +1,11 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+WMCA_RGB/
+*.hdf5
+*.h5
+*.zip
+*.tar
+*.tar.gz
+*.pth
+.env
