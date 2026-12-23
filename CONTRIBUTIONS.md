@@ -1,9 +1,15 @@
-# Team Contributions (CSE425 / EEE474)
+# Team contributions
 
-Update this table with each group member's actual name, student ID, responsibilities, and matching Git commit history before final submission.
+CSE425 / EEE474 · Face liveness detection with 3D-mask rejection
 
-| Member Name | Student ID | Primary Responsibilities | Key Files / Sections | Verified Commits |
-|---|---|---|---|---|
-| `<Member 1 Name>` | `<ID>` | Dataset setup, WMCA protocol loading, preprocessing, EDA | `src/dataset.py`, Notebook Sec. 3–7 | `<commit hashes>` |
-| `<Member 2 Name>` | `<ID>` | Reference CNN architecture, training loop, early stopping, checkpointing | `src/model.py`, `src/train.py`, Notebook Sec. 8–11 | `<commit hashes>` |
-| `<Member 3 Name>` | `<ID>` | Threshold freezing, ISO/IEC 30107-3 evaluation, plots, error analysis, report | `src/metrics.py`, `src/evaluate.py`, Notebook Sec. 12–17 | `<commit hashes>` |
+| Team member | Work completed | Evidence |
+| --- | --- | --- |
+| [@nwranka](https://github.com/nwranka) | Created the initial project, WMCA loading and identity checks, RGB CNN, training and validation loop, evaluation plots, error analysis and first Colab notebook. | [Initial implementation · e6be3aa](https://github.com/nwranka/Face-Liveness-Detection/commit/e6be3aa2fad419d93659405f1906077a20494218) |
+| [Dhrubo Imtiaz](https://github.com/DhruboImtiaz) | Consolidated the pipeline into one notebook with AI assistance. Added synthetic HDF5 checks, aligned validation and evaluation at the video level, separated paper masks, added run safeguards and revised the instructions. | [Colab implementation · 7e73bb5](https://github.com/nwranka/Face-Liveness-Detection/commit/7e73bb553e77444f873ffdb102ed3300581a5673) |
+
+## Progress
+
+- Local checks cover Python syntax, threshold selection, error rates, frame sampling and category parsing.
+- The full Colab rehearsal and real WMCA experiments remain unverified. No dataset results have been claimed.
+
+Update the relevant row when either teammate completes work. Include the change, commit link and any verified experiment or report contribution. Use each contributor's own GitHub account for their commits.

@@ -1,11 +1,40 @@
+# Colab, Python and local workspace
+.ipynb_checkpoints/
 __pycache__/
 *.py[cod]
-.ipynb_checkpoints/
-WMCA_RGB/
-*.hdf5
+.env
+.venv/
+.DS_Store
+
+# Private data and per-presentation metadata
+WMCA*/
+data/
+datasets/
+grandtest.*
+pai_map.json
 *.h5
+*.hdf5
 *.zip
 *.tar
 *.tar.gz
+*.tgz
+*.mp4
+*.avi
+*.mov
+*.mkv
+*.webm
+*.jpg
+*.jpeg
+*.png
+*.bmp
+
+# Keep trained weights, raw predictions, and example frames private
+checkpoints/
+runs/
 *.pth
-.env
+*.pt
+test.started
+private_predictions.*
+error_examples/
+results/*
+!results/metrics.json
