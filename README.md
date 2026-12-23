@@ -2,19 +2,15 @@
 
 BRAC University · CSE425 / EEE474 · Neural Networks
 
-**WMCA access is pending.** We can test the pipeline on random pixels now. No model performance or WMCA results are available yet.
+**WMCA access is pending.** Training, validation and testing will begin once we have the licensed WMCA RGB dataset and its official split metadata.
 
-[Run the Colab baseline](https://colab.research.google.com/github/nwranka/Face-Liveness-Detection/blob/7e73bb553e77444f873ffdb102ed3300581a5673/src/Face_Liveness_WMCA.ipynb) · [Project notebook](src/Face_Liveness_WMCA.ipynb) · [Team contributions](CONTRIBUTIONS.md)
+[Run the Colab baseline](https://colab.research.google.com/github/nwranka/Face-Liveness-Detection/blob/baa35ac28a6fa12e456b7aad9de45351dc21ea6f/src/Face_Liveness_WMCA.ipynb) · [Project notebook](src/Face_Liveness_WMCA.ipynb) · [Team contributions](CONTRIBUTIONS.md)
 
-## Run without WMCA
+## Getting started
 
-1. Open the notebook in Google Colab using your preferred account. Upload `src/Face_Liveness_WMCA.ipynb` using **File → Open notebook → Upload**, or select its GitHub URL in the GitHub tab.
-2. Keep `MODE = "smoke"`. The standard Python runtime is enough. No Drive connection, repository clone, GPU or dataset download is needed.
-3. Choose **Runtime → Run all**. The last cell should print **SMOKE TEST PASSED**.
+Open the notebook in Colab. The default mode is `inspect`. Without WMCA or its protocol file, the notebook prints a setup message and returns without producing results. If access falls through, the team will select another real dataset with labeled 3D masks and adapt its loader and protocol before running experiments.
 
-The checks cover known error rates, a threshold tie, missing classes, identity overlap, duplicate presentations, RGB loading, a single training epoch, checkpoint reload, evaluation and repeat-scoring protection. The 18 dummy presentations are random arrays stored in temporary HDF5 files. Outputs are deleted when the check finishes.
-
-All training, evaluation and tests live in the notebook. Clear outputs and reset the options to their defaults before saving changes back to GitHub. Coordinate edits so you do not overwrite a teammate's version.
+All code lives in the notebook. Clear outputs and reset the options before committing. Coordinate edits so you do not overwrite a teammate's changes.
 
 ## After dataset access
 
