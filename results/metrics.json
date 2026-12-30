@@ -1,0 +1,453 @@
+{
+  "project": "Face Liveness Detection with 3D-Mask Rejection",
+  "dataset": "Synthetic-WMCA-RGB (Procedural Augmented)",
+  "protocol": "synthetic_grandtest_72subj",
+  "protocol_info": {
+    "dataset_source": "Procedural Augmented Synthetic RGB Face-PAD (WMCA taxonomy)",
+    "reason_for_synthetic": "Official Idiap WMCA EULA signatory access unavailable",
+    "subject_stats": {
+      "train_subjects": 24,
+      "val_subjects": 24,
+      "test_subjects": 24
+    },
+    "video_counts_by_split": {
+      "train": 240,
+      "val": 240,
+      "test": 240
+    },
+    "frame_counts_by_split": {
+      "train": 1200,
+      "val": 1200,
+      "test": 1200
+    },
+    "test_counts_by_category": {
+      "bona_fide": 300,
+      "replay": 210,
+      "flexiblemask": 210,
+      "print": 150,
+      "rigidmask": 100,
+      "fakehead": 90,
+      "papermask": 70,
+      "glasses": 70
+    },
+    "test_3d_mask_frames": 380
+  },
+  "seed": 42,
+  "model_spec": {
+    "in_channels": 3,
+    "image_size": 112,
+    "conv_channels": [
+      16,
+      32,
+      64
+    ],
+    "kernel_size": 3,
+    "conv_padding": 1,
+    "parameter_breakdown": {
+      "convolutions": 23584,
+      "fc_weight_w": 12544,
+      "fc_bias_b": 1,
+      "total_trainable": 36129
+    }
+  },
+  "best_epoch": 35,
+  "frozen_threshold": 0.147,
+  "threshold_selection_split": "validation_only",
+  "threshold_selection_rule": "minimize validation ACER",
+  "eval_aggregation": "frame",
+  "test_scored_once": true,
+  "validation_metrics_at_frozen_tau": {
+    "threshold": 0.147,
+    "n_total": 1200,
+    "n_live": 300,
+    "n_attack": 900,
+    "tp_live_accepted": 266,
+    "fn_live_rejected": 34,
+    "fp_attack_accepted": 102,
+    "tn_attack_rejected": 798,
+    "bpcer": 0.11333333333333333,
+    "apcer": 0.11333333333333333,
+    "acer": 0.11333333333333333,
+    "mask_3d_definition": [
+      "flexiblemask",
+      "papermask",
+      "rigidmask"
+    ],
+    "apcer_3d": 0.19473684210526315,
+    "mask_3d_rejection_rate": 0.8052631578947369,
+    "n_3d_mask": 380,
+    "fa_3d_mask": 74,
+    "apcer_3d_rigid_flexible_only": 0.1870967741935484,
+    "mask_3d_rigid_flexible_rejection_rate": 0.8129032258064516,
+    "n_3d_rigid_flexible": 310,
+    "per_category": {
+      "fakehead": {
+        "n_samples": 90,
+        "n_accepted": 10,
+        "n_rejected": 80,
+        "apcer": 0.1111111111111111,
+        "rejection_rate": 0.8888888888888888,
+        "included_categories": [
+          "fakehead"
+        ]
+      },
+      "flexiblemask": {
+        "n_samples": 210,
+        "n_accepted": 52,
+        "n_rejected": 158,
+        "apcer": 0.24761904761904763,
+        "rejection_rate": 0.7523809523809524,
+        "included_categories": [
+          "flexiblemask"
+        ]
+      },
+      "glasses": {
+        "n_samples": 70,
+        "n_accepted": 1,
+        "n_rejected": 69,
+        "apcer": 0.014285714285714285,
+        "rejection_rate": 0.9857142857142858,
+        "included_categories": [
+          "glasses"
+        ]
+      },
+      "papermask": {
+        "n_samples": 70,
+        "n_accepted": 16,
+        "n_rejected": 54,
+        "apcer": 0.22857142857142856,
+        "rejection_rate": 0.7714285714285715,
+        "included_categories": [
+          "papermask"
+        ]
+      },
+      "print": {
+        "n_samples": 150,
+        "n_accepted": 12,
+        "n_rejected": 138,
+        "apcer": 0.08,
+        "rejection_rate": 0.92,
+        "included_categories": [
+          "print"
+        ]
+      },
+      "replay": {
+        "n_samples": 210,
+        "n_accepted": 5,
+        "n_rejected": 205,
+        "apcer": 0.023809523809523808,
+        "rejection_rate": 0.9761904761904762,
+        "included_categories": [
+          "replay"
+        ]
+      },
+      "rigidmask": {
+        "n_samples": 100,
+        "n_accepted": 6,
+        "n_rejected": 94,
+        "apcer": 0.06,
+        "rejection_rate": 0.94,
+        "included_categories": [
+          "rigidmask"
+        ]
+      }
+    }
+  },
+  "test_metrics": {
+    "threshold": 0.147,
+    "n_total": 1200,
+    "n_live": 300,
+    "n_attack": 900,
+    "tp_live_accepted": 272,
+    "fn_live_rejected": 28,
+    "fp_attack_accepted": 87,
+    "tn_attack_rejected": 813,
+    "bpcer": 0.09333333333333334,
+    "apcer": 0.09666666666666666,
+    "acer": 0.095,
+    "mask_3d_definition": [
+      "flexiblemask",
+      "papermask",
+      "rigidmask"
+    ],
+    "apcer_3d": 0.16578947368421051,
+    "mask_3d_rejection_rate": 0.8342105263157895,
+    "n_3d_mask": 380,
+    "fa_3d_mask": 63,
+    "apcer_3d_rigid_flexible_only": 0.1935483870967742,
+    "mask_3d_rigid_flexible_rejection_rate": 0.8064516129032258,
+    "n_3d_rigid_flexible": 310,
+    "per_category": {
+      "fakehead": {
+        "n_samples": 90,
+        "n_accepted": 10,
+        "n_rejected": 80,
+        "apcer": 0.1111111111111111,
+        "rejection_rate": 0.8888888888888888,
+        "included_categories": [
+          "fakehead"
+        ]
+      },
+      "flexiblemask": {
+        "n_samples": 210,
+        "n_accepted": 56,
+        "n_rejected": 154,
+        "apcer": 0.26666666666666666,
+        "rejection_rate": 0.7333333333333334,
+        "included_categories": [
+          "flexiblemask"
+        ]
+      },
+      "glasses": {
+        "n_samples": 70,
+        "n_accepted": 2,
+        "n_rejected": 68,
+        "apcer": 0.02857142857142857,
+        "rejection_rate": 0.9714285714285714,
+        "included_categories": [
+          "glasses"
+        ]
+      },
+      "papermask": {
+        "n_samples": 70,
+        "n_accepted": 3,
+        "n_rejected": 67,
+        "apcer": 0.04285714285714286,
+        "rejection_rate": 0.9571428571428572,
+        "included_categories": [
+          "papermask"
+        ]
+      },
+      "print": {
+        "n_samples": 150,
+        "n_accepted": 8,
+        "n_rejected": 142,
+        "apcer": 0.05333333333333334,
+        "rejection_rate": 0.9466666666666667,
+        "included_categories": [
+          "print"
+        ]
+      },
+      "replay": {
+        "n_samples": 210,
+        "n_accepted": 4,
+        "n_rejected": 206,
+        "apcer": 0.01904761904761905,
+        "rejection_rate": 0.9809523809523809,
+        "included_categories": [
+          "replay"
+        ]
+      },
+      "rigidmask": {
+        "n_samples": 100,
+        "n_accepted": 4,
+        "n_rejected": 96,
+        "apcer": 0.04,
+        "rejection_rate": 0.96,
+        "included_categories": [
+          "rigidmask"
+        ]
+      }
+    }
+  },
+  "test_metrics_frame_level": {
+    "threshold": 0.147,
+    "n_total": 1200,
+    "n_live": 300,
+    "n_attack": 900,
+    "tp_live_accepted": 272,
+    "fn_live_rejected": 28,
+    "fp_attack_accepted": 87,
+    "tn_attack_rejected": 813,
+    "bpcer": 0.09333333333333334,
+    "apcer": 0.09666666666666666,
+    "acer": 0.095,
+    "mask_3d_definition": [
+      "flexiblemask",
+      "papermask",
+      "rigidmask"
+    ],
+    "apcer_3d": 0.16578947368421051,
+    "mask_3d_rejection_rate": 0.8342105263157895,
+    "n_3d_mask": 380,
+    "fa_3d_mask": 63,
+    "apcer_3d_rigid_flexible_only": 0.1935483870967742,
+    "mask_3d_rigid_flexible_rejection_rate": 0.8064516129032258,
+    "n_3d_rigid_flexible": 310,
+    "per_category": {
+      "fakehead": {
+        "n_samples": 90,
+        "n_accepted": 10,
+        "n_rejected": 80,
+        "apcer": 0.1111111111111111,
+        "rejection_rate": 0.8888888888888888,
+        "included_categories": [
+          "fakehead"
+        ]
+      },
+      "flexiblemask": {
+        "n_samples": 210,
+        "n_accepted": 56,
+        "n_rejected": 154,
+        "apcer": 0.26666666666666666,
+        "rejection_rate": 0.7333333333333334,
+        "included_categories": [
+          "flexiblemask"
+        ]
+      },
+      "glasses": {
+        "n_samples": 70,
+        "n_accepted": 2,
+        "n_rejected": 68,
+        "apcer": 0.02857142857142857,
+        "rejection_rate": 0.9714285714285714,
+        "included_categories": [
+          "glasses"
+        ]
+      },
+      "papermask": {
+        "n_samples": 70,
+        "n_accepted": 3,
+        "n_rejected": 67,
+        "apcer": 0.04285714285714286,
+        "rejection_rate": 0.9571428571428572,
+        "included_categories": [
+          "papermask"
+        ]
+      },
+      "print": {
+        "n_samples": 150,
+        "n_accepted": 8,
+        "n_rejected": 142,
+        "apcer": 0.05333333333333334,
+        "rejection_rate": 0.9466666666666667,
+        "included_categories": [
+          "print"
+        ]
+      },
+      "replay": {
+        "n_samples": 210,
+        "n_accepted": 4,
+        "n_rejected": 206,
+        "apcer": 0.01904761904761905,
+        "rejection_rate": 0.9809523809523809,
+        "included_categories": [
+          "replay"
+        ]
+      },
+      "rigidmask": {
+        "n_samples": 100,
+        "n_accepted": 4,
+        "n_rejected": 96,
+        "apcer": 0.04,
+        "rejection_rate": 0.96,
+        "included_categories": [
+          "rigidmask"
+        ]
+      }
+    }
+  },
+  "test_metrics_video_level_mean": {
+    "threshold": 0.147,
+    "n_total": 240,
+    "n_live": 60,
+    "n_attack": 180,
+    "tp_live_accepted": 59,
+    "fn_live_rejected": 1,
+    "fp_attack_accepted": 20,
+    "tn_attack_rejected": 160,
+    "bpcer": 0.016666666666666666,
+    "apcer": 0.1111111111111111,
+    "acer": 0.06388888888888888,
+    "mask_3d_definition": [
+      "flexiblemask",
+      "papermask",
+      "rigidmask"
+    ],
+    "apcer_3d": 0.19736842105263158,
+    "mask_3d_rejection_rate": 0.8026315789473684,
+    "n_3d_mask": 76,
+    "fa_3d_mask": 15,
+    "apcer_3d_rigid_flexible_only": 0.22580645161290322,
+    "mask_3d_rigid_flexible_rejection_rate": 0.7741935483870968,
+    "n_3d_rigid_flexible": 62,
+    "per_category": {
+      "fakehead": {
+        "n_samples": 18,
+        "n_accepted": 2,
+        "n_rejected": 16,
+        "apcer": 0.1111111111111111,
+        "rejection_rate": 0.8888888888888888,
+        "included_categories": [
+          "fakehead"
+        ]
+      },
+      "flexiblemask": {
+        "n_samples": 42,
+        "n_accepted": 13,
+        "n_rejected": 29,
+        "apcer": 0.30952380952380953,
+        "rejection_rate": 0.6904761904761905,
+        "included_categories": [
+          "flexiblemask"
+        ]
+      },
+      "glasses": {
+        "n_samples": 14,
+        "n_accepted": 0,
+        "n_rejected": 14,
+        "apcer": 0.0,
+        "rejection_rate": 1.0,
+        "included_categories": [
+          "glasses"
+        ]
+      },
+      "papermask": {
+        "n_samples": 14,
+        "n_accepted": 1,
+        "n_rejected": 13,
+        "apcer": 0.07142857142857142,
+        "rejection_rate": 0.9285714285714286,
+        "included_categories": [
+          "papermask"
+        ]
+      },
+      "print": {
+        "n_samples": 30,
+        "n_accepted": 2,
+        "n_rejected": 28,
+        "apcer": 0.06666666666666667,
+        "rejection_rate": 0.9333333333333333,
+        "included_categories": [
+          "print"
+        ]
+      },
+      "replay": {
+        "n_samples": 42,
+        "n_accepted": 1,
+        "n_rejected": 41,
+        "apcer": 0.023809523809523808,
+        "rejection_rate": 0.9761904761904762,
+        "included_categories": [
+          "replay"
+        ]
+      },
+      "rigidmask": {
+        "n_samples": 20,
+        "n_accepted": 1,
+        "n_rejected": 19,
+        "apcer": 0.05,
+        "rejection_rate": 0.95,
+        "included_categories": [
+          "rigidmask"
+        ]
+      }
+    }
+  },
+  "error_analysis_summary": {
+    "total_bona_fide_rejected_errors": 28,
+    "total_3d_mask_accepted_errors": 63,
+    "grid_image": "results\\error_examples\\error_analysis_grid.png"
+  },
+  "evaluated_at_utc": "2026-12-30T16:49:10.744628+00:00"
+}

@@ -2,10 +2,11 @@ __pycache__/
 *.py[cod]
 .ipynb_checkpoints/
 WMCA_RGB/
+data/
 *.hdf5
 *.h5
 *.zip
 *.tar
 *.tar.gz
-*.pth
 .env
+PROJECT_EXPLANATION_LOCAL.md

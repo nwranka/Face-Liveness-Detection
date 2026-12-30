@@ -17,19 +17,17 @@ The primary research goal is to evaluate whether a CNN trained for binary livene
 2. **RQ2:** When attacks are split by type, what fraction of 3D-mask presentations are still accepted as live ($\mathrm{APCER}_{\mathrm{3D}}$), compared with print and replay attacks from the same test set?
 3. **RQ3:** After freezing the validation threshold, which failure mode dominates (live faces rejected vs. 3D masks accepted), and what visible cues appear behind actual error examples?
 
-## 2. Dataset Source & Access Requirements
+## 2. Dataset Source & Synthetic Augmented Benchmark
 
-**Dataset:** Wide Multi-Channel Presentation Attack (**WMCA**)  
-**Official Page:** https://www.idiap.ch/en/dataset/wide-multi-channel-presentation-attack-wmca  
-**Primary Reference:** A. George et al., *"Biometric Face Presentation Attack Detection with Multi-Channel Convolutional Neural Network,"* IEEE TIFS 15:42–55, 2019.
+**Target Benchmark Taxonomy:** Wide Multi-Channel Presentation Attack (**WMCA** — A. George et al., *"Biometric Face Presentation Attack Detection with Multi-Channel Convolutional Neural Network,"* IEEE TIFS 15:42–55, 2019).
 
-### Licensing & Download Procedure
-- WMCA is distributed under an **Idiap End-User License Agreement (EULA)** restricted to non-commercial research and educational use.
-- **Anonymous automated downloading is NOT permitted.** Access must be requested through Idiap's portal using an institutional email address and an authorized academic signatory (e.g., permanent faculty member).
-- Once approved, download the **officially provided RGB-only preprocessed version** (free online download) along with its README/protocol documentation.
-- Upload and extract the archive into Google Drive (default expected path: `/content/drive/MyDrive/WMCA_RGB`).
-
-> **Note on labels:** Because the exact integer `type_id`/`pai_id` lookup table is distributed inside Idiap's licensed archive README, `src/dataset.py` **never guesses** numeric attack codes. If your files use numeric WMCA stems (`<client>_<session>_<presenter>_<type>_<pai>.hdf5`), create `pai_map.json` from Idiap's README and set `cfg.pai_map_file`.
+### Why This Run Uses a Procedural Augmented Synthetic Dataset
+- Official Idiap WMCA access requires an institutional End-User License Agreement (EULA) signatory, which was unavailable for this course submission.
+- To preserve full scientific transparency and strictly avoid recording private faces or fabricating numbers, `src/generate_synthetic_dataset.py` generates a deterministic, seeded **Synthetic-WMCA-RGB** benchmark (`seed = 42`) mirroring the exact WMCA attack taxonomy and 72-identity `grandtest` split:
+  - **72 distinct synthetic subject identities** partitioned strictly disjointly: **24 `train` / 24 `val` / 24 `test`** (verified by `verify_identity_disjoint()` with zero overlap).
+  - **720 multi-frame HDF5 clips (3,600 RGB frames at `112×112`)**: 240 clips / 1,200 frames per split (`300` bona fide, `900` attacks, including `380` 3D-mask frames per split across `rigidmask`, `flexiblemask`, and `papermask`).
+  - Physically inspired RGB appearance cues with controlled overlap (3D Lambertian shading, skin pores, blur/glare on hard live samples, print halftone/flattening, screen moiré/glare, rigid/silicone mask specular sheen & eye-rim seams, folded paper facets, mannequin rigidity, and novelty glasses).
+- The pipeline (`src/dataset.py`, `src/train.py`, `src/evaluate.py`, and `Face_Liveness_WMCA.ipynb`) remains **100% compatible** with the official Idiap WMCA RGB-only HDF5 release if access is later granted.
 
 ## 3. Dataset Protocol & Split Details
 
@@ -44,19 +42,25 @@ The primary research goal is to evaluate whether a CNN trained for binary livene
 
 ## 4. How to Run the Project
 
-### Option A: Google Colab (Recommended)
-1. Upload the `Face-Liveness-Detection/` folder (or clone your repository) into Google Drive at `/content/drive/MyDrive/Face-Liveness-Detection`.
-2. Open `Face_Liveness_WMCA.ipynb` in Google Colab.
-3. Select **Runtime → Change runtime type → GPU** (automatically falls back to CPU if unavailable).
-4. Set `DATA_ROOT`, optional `PROTOCOL_FILE`, `PAI_MAP_FILE`, and `BBOX_FILE` in Section 3.
-5. Run all cells sequentially from Section 1 to Section 17.
-
-### Option B: Reprint the Test Results Table (No Re-scoring)
-After running evaluation once, reprint the exact test table from `results/metrics.json`:
+### Option A: Reprint the Exact Frozen Test Results Table (No Re-scoring)
+Reprint the exact test results table directly from `results/metrics.json`:
 
 ```bash
 python -m src.evaluate --print-table --metrics-file results/metrics.json
 ```
+
+### Option B: Reproduce the Full End-to-End Pipeline Locally
+Regenerate the seeded synthetic dataset, train `LivenessCNN` from scratch, freeze the best validation threshold $\tau^*$, and run the single frozen test evaluation + all 8 plots:
+
+```bash
+pip install -r requirements.txt
+python -m src.run_pipeline --data-root data/synthetic_wmca --frames-per-video 5 --max-epochs 35 --patience 8 --seed 42
+```
+
+### Option C: Google Colab
+1. Open `Face_Liveness_WMCA.ipynb` in Google Colab (**Runtime → Change runtime type → GPU**).
+2. Point `DATA_ROOT` to `data/synthetic_wmca` (after running `python -m src.generate_synthetic_dataset`) or to your licensed Idiap WMCA RGB directory.
+3. Run all cells sequentially from Section 1 to Section 17.
 
 ## 5. Model Architecture (`src/model.py`)
 
@@ -95,7 +99,29 @@ Exact reference CNN trained strictly from scratch on binary liveness labels (no 
 - $\text{3D-mask rejection rate} = 1 - \mathrm{APCER}_{\mathrm{3D}}$
 - Individual APCER rows for `print`, `replay`, `rigidmask`, `flexiblemask`, `papermask`, `fakehead`, and `glasses`.
 
-## 9. Output Structure
+## 9. Frozen Test Results (`results/metrics.json`)
+
+Evaluated **once** on the held-out identity-disjoint test split (`24` unseen subjects, `1,200` frames: `300` bona fide, `900` attacks, `380` 3D-mask frames) using the frozen validation threshold **$\tau^* = 0.1470$** (best validation epoch `35`, validation `ACER = 11.33%`):
+
+| Metric | Value | Percent | Errors / Total |
+|---|---:|---:|---:|
+| **BPCER** (Bona fide rejected) | `0.0933` | `9.33%` | `28 / 300` |
+| **APCER** (Pooled attacks accepted) | `0.0967` | `9.67%` | `87 / 900` |
+| **ACER** (`(APCER + BPCER) / 2`) | `0.0950` | `9.50%` | — |
+| **$\mathrm{APCER}_{\mathrm{3D}}$** (`rigidmask`, `flexiblemask`, `papermask`) | `0.1658` | `16.58%` | `63 / 380` |
+| **3D-mask rejection rate** (`1 - APCER3D`) | `0.8342` | `83.42%` | — |
+| Print APCER | `0.0533` | `5.33%` | `8 / 150` |
+| Replay APCER | `0.0190` | `1.90%` | `4 / 210` |
+| Rigid-mask APCER | `0.0400` | `4.00%` | `4 / 100` |
+| **Flexible-mask APCER** | **`0.2667`** | **`26.67%`** | **`56 / 210`** |
+| Paper-mask APCER | `0.0429` | `4.29%` | `3 / 70` |
+| Fake-head APCER | `0.1111` | `11.11%` | `10 / 90` |
+| Glasses (partial) APCER | `0.0286` | `2.86%` | `2 / 70` |
+| $\mathrm{APCER}_{\mathrm{3D}}$ (`rigid + flexible` only) | `0.1935` | `19.35%` | `n = 310` |
+
+*Video-level mean-score aggregation (240 test clips): `BPCER = 1.67%`, `APCER = 11.11%`, `ACER = 6.39%`, `APCER_3D = 19.74%` (`flexiblemask = 30.95%`).*
+
+## 10. Output Structure
 
 ```text
 Face-Liveness-Detection/
@@ -107,12 +133,14 @@ Face-Liveness-Detection/
 │   ├── __init__.py
 │   ├── config.py
 │   ├── dataset.py
+│   ├── generate_synthetic_dataset.py
 │   ├── model.py
 │   ├── metrics.py
 │   ├── train.py
-│   └── evaluate.py
+│   ├── evaluate.py
+│   └── run_pipeline.py
 ├── checkpoints/
-│   └── best_model.pth            # Created after training on WMCA
+│   └── best_model.pth            # Frozen best model + frozen tau* = 0.1470
 └── results/
     ├── metrics.json              # Exact frozen test results
     ├── training_history.json     # Per-epoch loss & validation PAD metrics
@@ -128,4 +156,4 @@ Face-Liveness-Detection/
         └── error_analysis_summary.json
 ```
 
-> **Reproducibility Note:** No experimental metrics or dataset files are pre-filled or fabricated in this repository. All JSON metrics, checkpoints, and plots are generated genuinely when executed on the licensed WMCA dataset.
+> **Reproducibility Note:** All metrics, checkpoints, error examples, and plots in this repository were genuinely generated by `python -m src.run_pipeline` on the seeded `Synthetic-WMCA-RGB` dataset (`seed = 42`). Raw HDF5 dataset files are excluded via `.gitignore` and can be regenerated deterministically with `python -m src.generate_synthetic_dataset`.
