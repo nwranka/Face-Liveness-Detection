@@ -30,6 +30,8 @@ from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+MASK_TYPES = ("rigidmask", "flexiblemask")
+
 
 def _to_1d_arrays(
     labels: Sequence[int],
@@ -44,6 +46,8 @@ def _to_1d_arrays(
         )
     if y.shape[0] == 0:
         raise ValueError("Cannot compute metrics on an empty array.")
+    if not np.isin(y, [0, 1]).all() or not np.isfinite(s).all() or np.any((s < 0) | (s > 1)):
+        raise ValueError("Expected binary labels and finite probabilities in [0, 1].")
     cats = None
     if categories is not None:
         cats = np.asarray(list(categories), dtype=object).reshape(-1)
@@ -142,7 +146,7 @@ def compute_all_pad_metrics(
     scores: Sequence[float],
     categories: Sequence[str],
     threshold: float,
-    mask_3d_categories: Iterable[str] = ("rigidmask", "flexiblemask", "papermask"),
+    mask_3d_categories: Iterable[str] = MASK_TYPES,
 ) -> Dict[str, object]:
     """Compute pooled and attack-specific PAD metrics at a single threshold."""
     y, s, cats = _to_1d_arrays(labels, scores, categories)
@@ -150,13 +154,10 @@ def compute_all_pad_metrics(
 
     pooled = compute_binary_pad_metrics(y, s, threshold)
 
-    # Combined 3D-mask subset (explicitly documented definition)
-    mask_3d = compute_subset_apcer(cats, s, threshold, mask_3d_categories)
-
-    # Strict rigid+flexible only (useful sensitivity check)
-    mask_3d_rf = compute_subset_apcer(
-        cats, s, threshold, ("rigidmask", "flexiblemask")
-    )
+    if set(mask_3d_categories) != set(MASK_TYPES):
+        raise ValueError("Primary 3D masks must be rigid and flexible only.")
+    mask_3d = compute_subset_apcer(cats, s, threshold, MASK_TYPES)
+    including_paper = compute_subset_apcer(cats, s, threshold, (*MASK_TYPES, "papermask"))
 
     # Per-category APCER breakdown
     per_category: Dict[str, Dict[str, Optional[float]]] = {}
@@ -178,14 +179,12 @@ def compute_all_pad_metrics(
 
     return {
         **pooled,
-        "mask_3d_definition": sorted({str(c).lower() for c in mask_3d_categories}),
+        "mask_3d_definition": sorted(MASK_TYPES),
         "apcer_3d": mask_3d["apcer"],
         "mask_3d_rejection_rate": mask_3d["rejection_rate"],
         "n_3d_mask": mask_3d["n_samples"],
         "fa_3d_mask": mask_3d["n_accepted"],
-        "apcer_3d_rigid_flexible_only": mask_3d_rf["apcer"],
-        "mask_3d_rigid_flexible_rejection_rate": mask_3d_rf["rejection_rate"],
-        "n_3d_rigid_flexible": mask_3d_rf["n_samples"],
+        "masks_including_paper": including_paper,
         "per_category": per_category,
     }
 
@@ -280,12 +279,19 @@ def aggregate_scores_by_video(
     if reducer not in ("mean", "median"):
         raise ValueError("reducer must be 'mean' or 'median'.")
 
+    _to_1d_arrays(labels, scores, categories)
+    if len(video_ids) != len(labels):
+        raise ValueError("Every frame requires a video ID.")
     grouped: Dict[str, Dict[str, object]] = {}
     for vid, y, s, cat in zip(video_ids, labels, scores, categories):
         vid_key = str(vid)
+        if not vid_key.strip():
+            raise ValueError("Empty video ID")
         if vid_key not in grouped:
             grouped[vid_key] = {"label": int(y), "category": str(cat), "scores": []}
         else:
+            if grouped[vid_key]["category"] != str(cat):
+                raise ValueError(f"Conflicting categories within video {vid_key!r}")
             if grouped[vid_key]["label"] != int(y):
                 raise ValueError(
                     f"Conflicting labels within video_id={vid_key!r}: "
@@ -312,3 +318,56 @@ def aggregate_scores_by_video(
         np.asarray(out_scores, dtype=np.float64),
         out_cats,
     )
+
+
+def presentation_scores(predictions):
+    """Average sigmoid probabilities, giving each presentation one decision."""
+    return aggregate_scores_by_video(
+        predictions["video_ids"], predictions["labels"],
+        predictions["scores"], predictions["categories"],
+    )
+
+
+def validation_operating_point(predictions, cfg):
+    """Use the same clip scores for model selection, the curve and validation metrics."""
+    _, labels, scores, categories = presentation_scores(predictions)
+    tau, summary, sweep = select_best_threshold(
+        labels, scores, num_points=cfg.threshold_grid_points,
+        t_min=cfg.threshold_min, t_max=cfg.threshold_max,
+    )
+    detailed = compute_all_pad_metrics(labels, scores, categories, tau, cfg.mask_3d_categories)
+    return tau, summary, sweep, detailed
+
+
+def error_examples(predictions, threshold, limit=4):
+    """One preview frame per video. Rank errors first, then nearest correct clips."""
+    ids, labels, means, categories = presentation_scores(predictions)
+    groups = {"bona_fide_rejected": [], "mask_3d_accepted": []}
+    positions = {}
+    for i, clip in enumerate(predictions["video_ids"]):
+        positions.setdefault(str(clip), []).append(i)
+
+    for clip, label, score, category in zip(ids, labels, means, categories):
+        if label == 1:
+            group = "bona_fide_rejected"
+        elif category in MASK_TYPES:
+            group = "mask_3d_accepted"
+        else:
+            continue
+        indices = positions[clip]
+        idx = min(indices, key=lambda i: abs(predictions["scores"][i] - score))
+        groups[group].append({
+            "video_id": clip, "index": idx, "n_frames": len(indices),
+            "label": int(label), "score": float(score), "category": category,
+            "pred": int(score >= threshold), "is_error": bool((score >= threshold) != label),
+        })
+
+    chosen, totals = {}, {}
+    for group, clips in groups.items():
+        errors = [c for c in clips if c["is_error"]]
+        correct = [c for c in clips if not c["is_error"]]
+        errors.sort(key=lambda c: abs(c["score"] - threshold), reverse=True)
+        correct.sort(key=lambda c: abs(c["score"] - threshold))
+        chosen[group] = (errors + correct)[:limit]
+        totals[group] = len(errors)
+    return chosen, totals

@@ -32,7 +32,7 @@ from torch.utils.data import DataLoader
 from src.config import ProjectConfig, get_device
 from src.dataset import FaceCropper, load_rgb_frame
 from src.metrics import (
-    aggregate_scores_by_video,
+    presentation_scores, error_examples,
     compute_all_pad_metrics,
     sweep_thresholds,
 )
@@ -62,8 +62,15 @@ def build_results_table_df(metrics: Dict[str, object]) -> pd.DataFrame:
         ("Paper-mask APCER", _fmt_rate(pc["papermask"]["apcer"]), _fmt_rate(pc["papermask"]["apcer"], True), f"{pc['papermask']['n_accepted']} / {pc['papermask']['n_samples']}"),
         ("Fake-head APCER", _fmt_rate(pc["fakehead"]["apcer"]), _fmt_rate(pc["fakehead"]["apcer"], True), f"{pc['fakehead']['n_accepted']} / {pc['fakehead']['n_samples']}"),
         ("Glasses (partial) APCER", _fmt_rate(pc["glasses"]["apcer"]), _fmt_rate(pc["glasses"]["apcer"], True), f"{pc['glasses']['n_accepted']} / {pc['glasses']['n_samples']}"),
-        ("APCER3D (rigid + flexible only)", _fmt_rate(metrics.get("apcer_3d_rigid_flexible_only")), _fmt_rate(metrics.get("apcer_3d_rigid_flexible_only"), True), f"n={metrics.get('n_3d_rigid_flexible', 0)}"),
     ]
+    broad = metrics.get("masks_including_paper")
+    if broad:
+        rows.append(("Mask APCER including paper", _fmt_rate(broad["apcer"]),
+                     _fmt_rate(broad["apcer"], True), f"{broad['n_accepted']} / {broad['n_samples']}"))
+    elif "apcer_3d_rigid_flexible_only" in metrics:  # archived pilot
+        strict = metrics["apcer_3d_rigid_flexible_only"]
+        rows.append(("APCER3D (rigid + flexible only)", _fmt_rate(strict),
+                     _fmt_rate(strict, True), f"n={metrics['n_3d_rigid_flexible']}"))
     return pd.DataFrame(rows, columns=["Metric", "Value", "Percent", "Errors / Total"])
 
 
@@ -79,8 +86,9 @@ def print_metrics_table(metrics_json_path: str | Path) -> None:
 
     test_m = payload["test_metrics"]
     print("=" * 78)
-    print("WMCA FACE LIVENESS DETECTION — FROZEN TEST RESULTS (from metrics.json)")
+    print("FACE LIVENESS DETECTION — FROZEN TEST RESULTS")
     print("=" * 78)
+    print(f"Dataset           : {payload.get('dataset')}")
     print(f"Protocol          : {payload.get('protocol', 'grandtest')}")
     print(f"Frozen threshold  : {payload['frozen_threshold']:.4f} (selected on validation split ONLY)")
     print(f"Best val epoch    : {payload.get('best_epoch')}")
@@ -164,7 +172,7 @@ def plot_sample_categories(
             ax.set_xticks([])
             ax.set_yticks([])
 
-    fig.suptitle("WMCA Sample Face Crops (112×112 RGB) by Category", fontsize=13, y=1.01)
+    fig.suptitle("Training Face Crops (112×112 RGB) by Category", fontsize=13, y=1.01)
     plt.tight_layout()
     if save_path:
         Path(save_path).parent.mkdir(parents=True, exist_ok=True)
@@ -343,7 +351,8 @@ def plot_attack_comparisons(test_metrics: Dict[str, object], save_path: Optional
     comp_items = [
         ("Print\n(2D)", pc["print"]["apcer"], "#4daf4a"),
         ("Replay\n(2D)", pc["replay"]["apcer"], "#377eb8"),
-        ("3D Masks\n(combined)", test_metrics.get("apcer_3d"), "#e41a1c"),
+        ("Rigid +\nflexible", test_metrics.get("apcer_3d"), "#e41a1c"),
+        ("Including\npaper", test_metrics["masks_including_paper"]["apcer"], "#984ea3"),
         ("Pooled\nAttacks", test_metrics.get("apcer"), "#737373"),
     ]
     comp_labels = [lbl for lbl, v, _ in comp_items if v is not None]
@@ -371,7 +380,6 @@ def plot_attack_comparisons(test_metrics: Dict[str, object], save_path: Optional
 def collect_and_save_error_examples(
     test_out: Dict[str, object],
     frozen_tau: float,
-    mask_3d_categories: Sequence[str],
     out_dir: str | Path,
     num_examples: int = 4,
     cropper: Optional[FaceCropper] = None,
@@ -385,47 +393,13 @@ def collect_and_save_error_examples(
     """
     save_dir = Path(out_dir)
     save_dir.mkdir(parents=True, exist_ok=True)
-    mask_set = {c.lower() for c in mask_3d_categories}
-
-    df = pd.DataFrame(
-        {
-            "path": test_out["paths"],
-            "frame_idx": test_out["frame_idxs"],
-            "bbox": test_out.get("bboxes", [[-1, -1, -1, -1]] * len(test_out["paths"])),
-            "video_id": test_out["video_ids"],
-            "subject_id": test_out["subject_ids"],
-            "category": test_out["categories"],
-            "label": test_out["labels"],
-            "score": test_out["scores"],
-        }
-    )
-    df["pred"] = (df["score"] >= frozen_tau).astype(int)
-    df["is_3d_mask"] = df["category"].str.lower().isin(mask_set)
-
-    # 1. Bona fide rejected as attack (label=1, pred=0), worst errors first (lowest score)
-    bf_errors = df[(df["label"] == 1) & (df["pred"] == 0)].sort_values("score", ascending=True)
-    bf_nearest = df[(df["label"] == 1) & (df["pred"] == 1)].sort_values("score", ascending=True)
-
-    # 2. 3D masks accepted as live (is_3d_mask, pred=1), worst errors first (highest score)
-    m3d_errors = df[df["is_3d_mask"] & (df["pred"] == 1)].sort_values("score", ascending=False)
-    m3d_nearest = df[df["is_3d_mask"] & (df["pred"] == 0)].sort_values("score", ascending=False)
-
-    def _select_rows(err_df: pd.DataFrame, near_df: pd.DataFrame) -> Tuple[List[Dict[str, object]], int]:
-        chosen: List[Dict[str, object]] = []
-        n_actual = len(err_df)
-        for _, r in err_df.head(num_examples).iterrows():
-            chosen.append({**r.to_dict(), "is_error": True})
-        if len(chosen) < num_examples and len(near_df) > 0:
-            need = num_examples - len(chosen)
-            for _, r in near_df.head(need).iterrows():
-                chosen.append({**r.to_dict(), "is_error": False})
-        return chosen, n_actual
-
-    bf_chosen, n_bf_err = _select_rows(bf_errors, bf_nearest)
-    m3d_chosen, n_m3d_err = _select_rows(m3d_errors, m3d_nearest)
-
+    chosen_clips, totals = error_examples(test_out, frozen_tau, num_examples)
+    bf_chosen = chosen_clips["bona_fide_rejected"]
+    m3d_chosen = chosen_clips["mask_3d_accepted"]
+    n_bf_err = totals["bona_fide_rejected"]
+    n_m3d_err = totals["mask_3d_accepted"]
     crop = cropper or FaceCropper(assume_precropped=True)
-    fig, axes = plt.subplots(2, num_examples, figsize=(num_examples * 3.4, 7.6))
+    fig, axes = plt.subplots(2, num_examples, squeeze=False, figsize=(num_examples * 3.4, 7.6))
 
     summary_records: Dict[str, List[Dict[str, object]]] = {
         "bona_fide_rejected": [],
@@ -442,6 +416,12 @@ def collect_and_save_error_examples(
             ax = axes[row_idx, col_idx]
             if col_idx < len(chosen):
                 item = chosen[col_idx]
+                index = item["index"]
+                item["path"] = test_out["paths"][index]
+                item["frame_idx"] = test_out["frame_idxs"][index]
+                item["subject_id"] = test_out["subject_ids"][index]
+                if "bboxes" in test_out:
+                    item["bbox"] = test_out["bboxes"][index]
                 img = load_rgb_frame(item["path"], int(item["frame_idx"]))
                 raw_bbox = item.get("bbox", [-1, -1, -1, -1])
                 bbox = None
@@ -456,7 +436,7 @@ def collect_and_save_error_examples(
                 ax.set_title(
                     f"[{status_tag}]\n"
                     f"True: {item['category']} (y={item['label']})\n"
-                    f"Score={item['score']:.3f} | τ={frozen_tau:.3f}\n"
+                    f"Clip mean={item['score']:.3f} | τ={frozen_tau:.3f}\n"
                     f"Pred: {pred_str}",
                     fontsize=8.5,
                     color=title_color,
@@ -475,6 +455,8 @@ def collect_and_save_error_examples(
                         "subject_id": str(item["subject_id"]),
                         "video_id": str(item["video_id"]),
                         "frame_idx": int(item["frame_idx"]),
+                        "frame_count": item["n_frames"],
+                        "preview_frame_score": float(test_out["scores"][index]),
                         "predicted_score": float(item["score"]),
                         "frozen_threshold": float(frozen_tau),
                         "prediction": pred_str,
@@ -489,7 +471,7 @@ def collect_and_save_error_examples(
                 ax.set_ylabel(row_title, fontsize=9.5, fontweight="bold")
 
     fig.suptitle(
-        f"Error Analysis on Held-Out Test Set (Frozen Threshold τ = {frozen_tau:.3f})",
+        f"Clip errors and nearest correct decisions (Frozen Threshold τ = {frozen_tau:.3f})",
         fontsize=13,
         y=1.01,
     )
@@ -498,6 +480,8 @@ def collect_and_save_error_examples(
     fig.savefig(grid_path, dpi=180, bbox_inches="tight")
 
     report = {
+        "unit": "video",
+        "preview_rule": "frame nearest the mean probability of the clip",
         "frozen_threshold": float(frozen_tau),
         "total_bona_fide_rejected_errors": n_bf_err,
         "total_3d_mask_accepted_errors": n_m3d_err,
@@ -517,22 +501,23 @@ def collect_and_save_error_examples(
 def evaluate_frozen_test(
     cfg: ProjectConfig,
     test_loader: DataLoader,
-    val_sweep: Optional[Dict[str, np.ndarray]] = None,
+    protocol_info: Dict[str, object],
     device: Optional[torch.device] = None,
-    allow_rescore: bool = False,
 ) -> Dict[str, object]:
     """Run Algorithm 3 once on the test split using the frozen checkpoint & threshold."""
     dev = device or get_device(prefer_cuda=True)
     ckpt_path = cfg.checkpoint_path()
     model, frozen_tau, ckpt = load_frozen_checkpoint(ckpt_path, device=dev)
 
-    if ckpt.get("test_already_scored", False) and not allow_rescore:
-        raise RuntimeError(
-            "TEST-ONCE GUARD TRIGGERED: This frozen checkpoint was already scored on the "
-            "test split. Use `python -m src.evaluate --print-table` to view saved results "
-            "from results/metrics.json without re-scoring, or pass allow_rescore=True ONLY "
-            "for documented diagnostic reproduction (not primary reporting)."
-        )
+    if ckpt.get("test_already_scored") or cfg.metrics_path().exists():
+        raise RuntimeError("Already scored. Review the saved metrics instead.")
+    if (not ckpt.get("frozen") or ckpt["config"].get("eval_aggregation") != "video"
+            or cfg.eval_aggregation != "video" or ckpt["protocol_info"] != protocol_info):
+        raise ValueError("Dataset or evaluation settings differ from the frozen video protocol.")
+    # Exclusive creation also stops double-clicks and accidental retries after a crash.
+    marker = Path(cfg.project_dir) / "test.started"
+    with marker.open("x", encoding="utf-8") as stream:
+        stream.write(datetime.now(timezone.utc).isoformat())
 
     print(f"Loaded frozen model from: {ckpt_path}")
     print(f"Best validation epoch   : {ckpt.get('best_epoch')}")
@@ -541,7 +526,7 @@ def evaluate_frozen_test(
     # Score test set at frozen checkpoint
     test_out = predict_loader(model, test_loader, dev, criterion=None)
 
-    # Frame-level metrics (primary, matching Algorithm 1–3)
+    # Frame rates are diagnostics at the clip-selected threshold.
     frame_metrics = compute_all_pad_metrics(
         labels=test_out["labels"],
         scores=test_out["scores"],
@@ -550,14 +535,7 @@ def evaluate_frozen_test(
         mask_3d_categories=cfg.mask_3d_categories,
     )
 
-    # Complementary video-level mean-score aggregation
-    _, vid_labels, vid_scores, vid_cats = aggregate_scores_by_video(
-        video_ids=test_out["video_ids"],
-        labels=test_out["labels"],
-        scores=test_out["scores"],
-        categories=test_out["categories"],
-        reducer="mean",
-    )
+    vid_ids, vid_labels, vid_scores, vid_cats = presentation_scores(test_out)
     video_metrics = compute_all_pad_metrics(
         labels=vid_labels,
         scores=vid_scores,
@@ -566,14 +544,12 @@ def evaluate_frozen_test(
         mask_3d_categories=cfg.mask_3d_categories,
     )
 
-    primary_metrics = video_metrics if cfg.eval_aggregation == "video" else frame_metrics
+    primary_metrics = video_metrics
 
     # Descriptive test threshold sweep ONLY for plotting (NEVER changes frozen_tau!)
-    sweep_labels = vid_labels if cfg.eval_aggregation == "video" else test_out["labels"]
-    sweep_scores = vid_scores if cfg.eval_aggregation == "video" else test_out["scores"]
     test_sweep = sweep_thresholds(
-        sweep_labels,
-        sweep_scores,
+        vid_labels,
+        vid_scores,
         num_points=cfg.threshold_grid_points,
         t_min=cfg.threshold_min,
         t_max=cfg.threshold_max,
@@ -583,11 +559,10 @@ def evaluate_frozen_test(
     results_dir.mkdir(parents=True, exist_ok=True)
 
     # Generate required evaluation plots
-    if val_sweep is not None:
-        plot_val_threshold_curve(
-            val_sweep, frozen_tau, save_path=results_dir / "val_threshold_curve.png"
-        )
-        plt.close()
+    pd.DataFrame({
+        "video_id": vid_ids, "label": vid_labels, "category": vid_cats,
+        "live_probability": vid_scores, "accepted": vid_scores >= frozen_tau,
+    }).to_csv(results_dir / "private_predictions.csv", index=False)
 
     plot_test_bpcer_vs_apcer(
         test_sweep,
@@ -612,13 +587,16 @@ def evaluate_frozen_test(
     error_report, _ = collect_and_save_error_examples(
         test_out=test_out,
         frozen_tau=frozen_tau,
-        mask_3d_categories=cfg.mask_3d_categories,
         out_dir=Path(cfg.project_dir) / cfg.error_examples_dir,
         num_examples=cfg.num_error_examples,
         cropper=FaceCropper(assume_precropped=cfg.assume_precropped, bbox_margin=cfg.bbox_margin),
         image_size=cfg.image_size,
     )
     plt.close()
+
+    if (error_report["total_bona_fide_rejected_errors"] != primary_metrics["fn_live_rejected"]
+            or error_report["total_3d_mask_accepted_errors"] != primary_metrics["fa_3d_mask"]):
+        raise RuntimeError("Error gallery and presentation metrics disagree.")
 
     # Persist results/metrics.json
     payload = {
@@ -631,7 +609,7 @@ def evaluate_frozen_test(
         "best_epoch": ckpt.get("best_epoch"),
         "frozen_threshold": frozen_tau,
         "threshold_selection_split": "validation_only",
-        "threshold_selection_rule": "minimize validation ACER",
+        "threshold_selection_rule": "minimize validation ACER on mean video probabilities",
         "eval_aggregation": cfg.eval_aggregation,
         "test_scored_once": not ckpt.get("test_already_scored", False),
         "validation_metrics_at_frozen_tau": ckpt.get("best_val_metrics", {}),
