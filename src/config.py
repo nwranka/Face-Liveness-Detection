@@ -15,6 +15,8 @@ from typing import Dict, List, Tuple
 import numpy as np
 import torch
 
+from src.metrics import MASK_TYPES
+
 
 # Canonical presentation categories in the WMCA database
 # Reference: George et al., "Biometric Face Presentation Attack Detection
@@ -163,18 +165,18 @@ class ProjectConfig:
 
     # Frame extraction & cropping
     image_size: int = 112
-    frames_per_video: int = 10
+    frames_per_video: int = 5
     frame_sampling: str = "uniform"  # 'uniform' or 'all'
     assume_precropped: bool = True   # True for Idiap preprocessed cropped RGB HDF5
     face_detector: str = "mtcnn"     # 'mtcnn' or 'haar' (used only if no bbox & not precropped)
     bbox_margin: float = 0.10        # Extra context margin around detected/provided boxes
 
     # Attack category definitions (clearly documented)
-    # Core 3D face masks: rigidmask, flexiblemask, papermask
+    # Primary masks are rigid and flexible. Paper is a separate sensitivity analysis.
     # Note: fakehead (mannequin head) and glasses (partial disguise) are ALWAYS
     # reported in their own rows, never silently merged into 3D masks.
     mask_3d_categories: List[str] = field(
-        default_factory=lambda: ["rigidmask", "flexiblemask", "papermask"]
+        default_factory=lambda: list(MASK_TYPES)
     )
     print_categories: List[str] = field(default_factory=lambda: ["print"])
     replay_categories: List[str] = field(default_factory=lambda: ["replay"])
@@ -194,8 +196,8 @@ class ProjectConfig:
     learning_rate: float = 1e-3
     weight_decay: float = 0.0
     batch_size: int = 32
-    max_epochs: int = 50
-    early_stopping_patience: int = 10
+    max_epochs: int = 35
+    early_stopping_patience: int = 8
     num_workers: int = 2
     use_amp: bool = False  # Mixed precision off by default for exact numerical parity
 
@@ -205,13 +207,13 @@ class ProjectConfig:
     threshold_max: float = 1.0
 
     # Output directories
-    project_dir: str = "."
+    project_dir: str = "runs/pilot"
     checkpoints_dir: str = "checkpoints"
     results_dir: str = "results"
     error_examples_dir: str = "results/error_examples"
 
     # Evaluation reporting
-    eval_aggregation: str = "frame"  # 'frame' (Algorithm 1-3) or 'video'
+    eval_aggregation: str = "video"
     num_error_examples: int = 4
 
     def checkpoint_path(self) -> Path:

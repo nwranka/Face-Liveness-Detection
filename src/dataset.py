@@ -454,7 +454,7 @@ def _load_manifest_from_protocol_file(
         # Handle whitespace-separated Idiap/Bob protocol lists cleanly
         df = pd.read_csv(protocol_file, sep=r"\s+", comment="#")
     else:
-        df = pd.read_csv(protocol_file)
+        df = pd.read_csv(protocol_file, dtype=str, keep_default_na=False)
 
     cols = {c.lower(): c for c in df.columns}
     path_col = next(

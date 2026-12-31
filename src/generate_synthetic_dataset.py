@@ -1,30 +1,8 @@
-"""Procedural augmented synthetic face-PAD dataset generator (WMCA taxonomy).
+"""Generate a reproducible simulation for a classroom pilot.
 
-Generates an identity-disjoint RGB face-crop benchmark following the exact
-WMCA presentation attack taxonomy:
-  - bona_fide (live)
-  - print, replay (2D presentation attacks)
-  - rigidmask, flexiblemask, papermask (3D mask attacks)
-  - fakehead (3D mannequin head)
-  - glasses (partial disguise)
-
-Why this module exists:
-Official Idiap WMCA access requires an institutional EULA signatory, which was
-unavailable for this course submission. Rather than fabricating metrics or
-recording private faces, this generator creates a deterministic, seeded,
-procedurally rendered + augmented synthetic dataset with:
-  - 72 distinct synthetic subject identities (24 train / 24 val / 24 test)
-    with strictly zero identity overlap across splits.
-  - Multi-frame HDF5 clips (`color` dataset of shape `(T, 112, 112, 3)` uint8)
-    and an explicit `protocol.csv` manifest compatible with `src/dataset.py`.
-  - Physically inspired RGB appearance cues (3D Lambertian shading, skin
-    micro-texture, print halftone/flattening, screen moire/glare, rigid/silicone
-    mask specular sheen & eye-rim cues, folded paper facets, mannequin rigidity,
-    and novelty glasses) with realistic overlap so the 3-layer RGB CNN exhibits
-    genuine error modes for RQ1–RQ3 analysis.
-
-Usage:
-    python -m src.generate_synthetic_dataset --out-dir data/synthetic_wmca --seed 42
+Rendered images share WMCA category names. They do not reproduce real recordings,
+physical masks, class proportions or sensor measurements. Each split uses the
+same rendering rules, so scores may reflect recognition of drawing effects.
 """
 
 from __future__ import annotations
@@ -42,7 +20,7 @@ import pandas as pd
 
 IMG_SIZE = 112
 
-# Per-split video counts (proportional to WMCA grandtest, 240 videos/split)
+# Per-split video counts (240 videos/split)
 VIDEOS_PER_SPLIT: Dict[str, int] = {
     "bona_fide": 60,
     "print": 30,
@@ -343,7 +321,7 @@ def _apply_presentation_cues(
         out += rng.normal(0.0, 0.012, size=out.shape).astype(np.float32)
 
     elif category == "flexiblemask":
-        # Silicone 3D mask — intentionally closest to bona_fide in RGB so RGB CNN struggles realistically!
+        # Flexible masks deliberately share more cues with the live class.
         smooth = _box_blur(out, radius=1)
         blend = rng.uniform(0.30, 0.60)
         out[face_mask] = (1.0 - blend) * out[face_mask] + blend * smooth[face_mask]
@@ -407,6 +385,8 @@ def generate_synthetic_dataset(
 ) -> Dict[str, object]:
     """Generate the complete identity-disjoint synthetic WMCA-format dataset."""
     root = Path(out_dir)
+    if root.exists() and any(root.iterdir()):
+        raise FileExistsError("Use an empty directory to avoid overwriting an existing dataset.")
     root.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(seed)
 

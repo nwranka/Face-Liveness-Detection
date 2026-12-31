@@ -27,7 +27,7 @@ from torch.utils.data import DataLoader
 from tqdm.auto import tqdm
 
 from src.config import ProjectConfig, get_device, set_global_seed
-from src.metrics import compute_all_pad_metrics, select_best_threshold
+from src.metrics import validation_operating_point
 from src.model import LivenessCNN
 
 
@@ -122,9 +122,11 @@ def train_and_freeze(
 
     criterion = nn.BCEWithLogitsLoss()
     optimizer = _build_optimizer(model, cfg)
-    scaler = torch.cuda.amp.GradScaler(enabled=(cfg.use_amp and dev.type == "cuda"))
+    scaler = torch.amp.GradScaler("cuda", enabled=(cfg.use_amp and dev.type == "cuda"))
 
     ckpt_path = cfg.checkpoint_path()
+    if ckpt_path.exists() or cfg.metrics_path().exists() or (Path(cfg.project_dir) / "test.started").exists():
+        raise FileExistsError("Existing checkpoint or test run. Choose a fresh run directory.")
     ckpt_path.parent.mkdir(parents=True, exist_ok=True)
     history_path = cfg.history_path()
     history_path.parent.mkdir(parents=True, exist_ok=True)
@@ -166,7 +168,7 @@ def train_and_freeze(
             y = batch["label"].to(dev, non_blocking=True)
 
             optimizer.zero_grad(set_to_none=True)
-            with torch.cuda.amp.autocast(enabled=(cfg.use_amp and dev.type == "cuda")):
+            with torch.amp.autocast("cuda", enabled=(cfg.use_amp and dev.type == "cuda")):
                 logits = model.forward_logits(x)
                 loss = criterion(logits, y)
 
@@ -183,20 +185,7 @@ def train_and_freeze(
 
         # Validation pass (Algorithm 3 on validation split)
         val_out = predict_loader(model, val_loader, dev, criterion=criterion)
-        tau_star, val_tau_summary, _ = select_best_threshold(
-            val_labels=val_out["labels"],
-            val_scores=val_out["scores"],
-            num_points=cfg.threshold_grid_points,
-            t_min=cfg.threshold_min,
-            t_max=cfg.threshold_max,
-        )
-        val_detailed = compute_all_pad_metrics(
-            labels=val_out["labels"],
-            scores=val_out["scores"],
-            categories=val_out["categories"],
-            threshold=tau_star,
-            mask_3d_categories=cfg.mask_3d_categories,
-        )
+        tau_star, val_tau_summary, _, val_detailed = validation_operating_point(val_out, cfg)
         elapsed = time.time() - t0
 
         history["epoch"].append(epoch)
@@ -269,6 +258,7 @@ def train_and_freeze(
     # Save complete training history JSON
     history_payload = {
         "best_epoch": best_epoch,
+        "threshold_unit": "video",
         "stopped_epoch": int(history["epoch"][-1]),
         "stop_reason": stop_reason,
         "frozen_threshold": best_threshold,
@@ -304,7 +294,7 @@ def load_frozen_checkpoint(
         raise FileNotFoundError(f"Frozen checkpoint not found: {p}")
 
     dev = device or get_device(prefer_cuda=True)
-    ckpt = torch.load(p, map_location=dev, weights_only=False)
+    ckpt = torch.load(p, map_location=dev, weights_only=True)
     spec = ckpt["model_spec"]
     model = LivenessCNN(
         in_channels=int(spec["in_channels"]),
