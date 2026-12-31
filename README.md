@@ -39,11 +39,29 @@ The 36,129-parameter CNN uses 112 × 112 RGB inputs, three convolution blocks (1
 - **RQ2 — Attack types.** Compare print and replay with rigid and flexible masks pooled by clip count. These two categories represent the primary full-face mask group. Report folded paper separately because it has distinct material and construction. A second pooled rate includes paper for comparison with the pilot. Report fake heads and glasses separately.
 - **RQ3 — Failure cases.** Compare counts and rates at the frozen threshold. The gallery shows up to four distinct clips per group, ordered by error severity, then clearly marked nearest correct clips when needed. Each preview is the frame closest to the clip mean. The prediction uses all sampled frames.
 
+## Clip-level validation on December 31
+
+**Run `pilot-video-01`** used the procedural simulation, seed 42 and [revision 8aa3bbb](https://github.com/nwranka/Face-Liveness-Detection/tree/8aa3bbbc9645605454034788c86e0313921dde15). Colab trained the 36,129-parameter CNN on a Tesla T4 with PyTorch 2.14.1+cu130. The lowest validation ACER occurred at epoch 35 of 35. The frozen threshold was **0.323** on the mean of five frame probabilities per clip.
+
+| Validation measure | Errors / clips | Rate |
+| --- | ---: | ---: |
+| Live clips rejected (BPCER) | 2 / 60 | 3.33% |
+| Attacks accepted (APCER) | 13 / 180 | 7.22% |
+| Mean of BPCER and APCER (ACER) | — | **5.28%** |
+| Rigid and flexible masks accepted | 8 / 62 | 12.90% |
+| Masks accepted including paper | 11 / 76 | 14.47% |
+
+The eight primary mask errors came from seven flexible masks (7/42) and one rigid mask (1/20). The other five attack errors came from paper masks (3/14), fake heads (1/18) and glasses (1/14). All 30 print and 42 replay clips were rejected. These findings describe the simulation and may reflect the renderer's category-specific effects.
+
+**The revised checkpoint has not scored the test split.** The same 240 validation clips guided model selection. Comparing these figures directly with the archived test rates would mix different splits and threshold-selection rules. The December 30 pilot also used seed 42, so its test identities are already known to the study.
+
+The private archive `Face-Liveness-T4-pilot-video-01.zip` contains the checkpoint, training history, training and threshold curves and validation summary. Its verified SHA-256 is `320ca4215d886c22466ce73820ec1f519f6221072ada35f19680daf1afe12db7`. To resume in a fresh Colab runtime, use the default simulation settings and run `inspect` first. Extract the verified archive into `runs/simulation/pilot-video-01/` inside the checkout, keeping the `checkpoints/` and `results/` subfolders. Keep one persistent copy for evaluation. Re-extracting a pre-test archive would reset the local test guard.
+
 ## Archived pilot
 
 [Metrics](results/metrics.json) · [Training history](results/training_history.json) · [Samples](results/sample_categories.png) · [Error gallery](results/error_examples/error_analysis_grid.png)
 
-The December 30 simulation selected 0.147 on validation **frames** at epoch 35. Its secondary clip figures use the same frame-selected threshold. They are historical comparisons. A fresh run is required for video-selected results.
+The December 30 simulation selected 0.147 on validation **frames** at epoch 35. Its secondary clip figures use the same frame-selected threshold. They are historical comparisons. The December 31 run above selects the threshold on clips.
 
 | Pilot measure | Frames | Clips |
 | --- | ---: | ---: |
