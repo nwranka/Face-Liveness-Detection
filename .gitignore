@@ -38,3 +38,19 @@ private_predictions.*
 error_examples/
 results/*
 !results/metrics.json
+PROJECT_EXPLANATION_LOCAL.md
+
+# Local simulation arrays and source manifests
+*.npy
+protocol.csv
+
+# CelebA-Spoof release and private preprocessing files
+CelebA_Spoof*/
+CelebA-Spoof*/
+*.zip.[0-9][0-9][0-9]
+*.rgb
+*_BB.txt
+*_label.json
+*_label.txt
+excluded.csv
+dataset_metadata.json

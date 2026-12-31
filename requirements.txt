@@ -1,0 +1,13 @@
+# Face Liveness Detection with 3D-Mask Rejection (CelebA-Spoof)
+torch>=2.4.0
+torchvision>=0.19.0
+numpy>=1.24.0
+pandas>=2.0.0
+matplotlib>=3.7.0
+seaborn>=0.12.0
+Pillow>=10.0.0
+h5py>=3.9.0
+opencv-python-headless>=4.8.0
+tqdm>=4.66.0
+# Optional for uncropped data only. The importer uses the supplied face boxes.
+# facenet-pytorch>=2.5.3
