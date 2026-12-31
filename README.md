@@ -4,7 +4,7 @@ BRAC University · CSE425 / EEE474 · Neural Networks
 
 [Open in Colab](https://colab.research.google.com/github/nwranka/Face-Liveness-Detection/blob/dhrubo/src/Face_Liveness_CelebA_Spoof.ipynb) · [Notebook source](src/Face_Liveness_CelebA_Spoof.ipynb) · [Dataset audit](DATA_AUDIT.md) · [Contributions](CONTRIBUTIONS.md)
 
-**Current status** — The notebook and command line use CelebA-Spoof. The Colab importer verified both label files and assigned 430,072 training, 62,095 validation and 67,170 reserved test images before crop checks. See the [subject and exclusion counts](DATA_AUDIT.md#project-importer-verification). Image decoding and crop checks are pending. The data loader and image metrics have been checked with disposable fixtures. No CelebA-Spoof model has been trained or evaluated. All older results describe the simulation.
+**Current status** — The notebook and command line use CelebA-Spoof. The Colab importer verified both label files and assigned 430,072 training, 62,095 validation and 67,170 reserved test images before crop checks. See the [subject and exclusion counts](DATA_AUDIT.md#project-importer-verification). Strict mode stopped on identical replay crops assigned to different training subjects. Use the documented quarantine option for this release. Final usable counts are pending. The data loader and image metrics have been checked with disposable fixtures. No CelebA-Spoof model has been trained or evaluated. All older results describe the simulation.
 
 ## Prepare the data
 
@@ -24,7 +24,7 @@ Open the notebook above in a fresh runtime and run the first cell to load the co
 
 1. Start on CPU with **check**. Enable **CHECK_PIPELINE** to add two disposable training and evaluation tests.
 2. Set **RAW** to the private source location. Set **WORK** to a persistent private working directory for data, results and the test marker. When authorized, an accessible mounted shortcut to the [official Drive folder](https://drive.google.com/drive/folders/1OW_1bawO79pRqdVEVmBzp8HSxdSwln_Z) can supply the parts. Mounting a shortcut does not remove Drive quotas.
-3. For the audited release set **RAW** to `/content/drive/MyDrive/CelebA-Spoof-zips` and enable **EXCLUDE_FLAGGED_TRAIN**. Run **audit**, **prepare** and **inspect** separately. Check the [expected exclusion counts](DATA_AUDIT.md) before preparing. Preparation refuses to overwrite an existing dataset. The inspection gallery uses only training images. Leave **SHOW_IMAGES** disabled in any notebook that might be shared.
+3. For the audited release set **RAW** to `/content/drive/MyDrive/CelebA-Spoof-zips` and enable **EXCLUDE_FLAGGED_TRAIN** and **QUARANTINE_CONFLICTS**. Run **audit**, **prepare** and **inspect** separately. Check the [expected exclusion counts](DATA_AUDIT.md) before preparing. Preparation refuses to overwrite an existing dataset. The inspection gallery uses only training images. Leave **SHOW_IMAGES** disabled in any notebook that might be shared.
 4. For the 74-part archive, enable **LOCAL_CACHE** in Colab with a persistent private **WORK** folder such as `/content/drive/MyDrive/FaceLiveness`. Allow roughly 102 GB of free runtime disk during preparation and about 23 GB during training. If a transfer is interrupted, rerun preparation in the same runtime to reuse completed parts. Once a verified dataset exists, skip preparation.
 5. Switch to GPU for **train** with a unique run name. Review validation curves. Use the same prepared files and run name for **evaluate** once after choosing the final model. Use **review** thereafter. A new run name does not make the test set unseen again.
 
@@ -36,8 +36,8 @@ Use the project virtual environment. These commands assume the extracted data or
 source .venv/bin/activate
 python -m unittest -v test_protocol test_data_quality test_celeba_spoof test_colab_storage
 python -m unittest -v test_pipeline
-python -m src.celeba_spoof data/CelebA_Spoof --audit-only --exclude-flagged-train
-python -m src.celeba_spoof data/CelebA_Spoof --exclude-flagged-train
+python -m src.celeba_spoof data/CelebA_Spoof --audit-only --exclude-flagged-train --quarantine-conflicts
+python -m src.celeba_spoof data/CelebA_Spoof --exclude-flagged-train --quarantine-conflicts
 python -m src.run_pipeline inspect
 ```
 

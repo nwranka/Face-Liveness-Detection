@@ -25,6 +25,14 @@ On January 1, 2027 the project importer read both official annotation files from
 | Validation | 62,095 | 1,024 | 82 |
 | Reserved test | 67,170 | 1,004 | 100 |
 
+### Identical crops
+
+The first strict conversion stopped after 9,722 accepted crops. Two different training subject IDs had identical RGB pixels for a type-7 replay. Enable `QUARANTINE_CONFLICTS` in Colab or add `--quarantine-conflicts` on the command line. The filter compares SHA-256 digests of the final 112 × 112 crops before assigning image indices.
+
+- Remove every development copy that matches a test crop. A unique test assignment takes priority.
+- Within development or within test, exclude all copies if the subject, split or attack type differs. Keep the first copy of an unambiguous repeat.
+- Log the removed paths and reasons privately. Report counts separately. This check detects exact matches only. It cannot detect near duplicates.
+
 These are annotation counts. The crop checks can reduce them. No test predictions were generated in this audit.
 
 ## Import rules
@@ -33,7 +41,7 @@ The [official annotation table](https://github.com/ZhangYuanhan-AI/CelebA-Spoof#
 
 1. Read the JSON in `metas/intra_test`. Cross-check the live/spoof directory, type at index 40 and source binary flag at index 43. Reverse the binary convention for the CNN so higher scores favour live. Preserve the original subtype for auditing. Count only type 10 as a 3D mask.
 2. Keep the released test membership. Use published validation assignments when supplied. Otherwise order numeric training identities by SHA-256 of `celeba-v1/<ID>` and reserve approximately one in eight for validation. Require disjoint identities after any training exclusions and reject repeated image paths. This split is independent of the model seed.
-3. Scale each companion `_BB.txt` rectangle from the 224 × 224 coordinate system to the source dimensions. Clip to the image, resize to 112 × 112 RGB, then store one record per usable image. The [authors documented empty boxes](https://github.com/ZhangYuanhan-AI/CelebA-Spoof/issues/56). Record unusable images, missing test images and repeated identical crops in the private exclusion log. Missing training or validation images stop preparation. Conflicting duplicate crops also stop preparation. Inspect exclusions for systematic bias.
+3. Scale each companion `_BB.txt` rectangle from the 224 × 224 coordinate system to the source dimensions. Clip to the image, resize to 112 × 112 RGB, then store one record per usable image. The [authors documented empty boxes](https://github.com/ZhangYuanhan-AI/CelebA-Spoof/issues/56). Record unusable images, missing test images and repeated identical crops in the private exclusion log. Missing training or validation images stop preparation. Strict mode stops on conflicting duplicates. Inspect exclusions for systematic bias.
 4. Require both binary classes in every split and type 10, print and replay in test. Review the number of distinct mask subjects before interpreting any percentages. The sample size is the number of labeled images. Do not interpret repeated photographs as independent physical attacks. The code cannot establish near-duplicate identity or mask material from pixels.
 5. Record both annotated and usable counts, any missing categories, exclusion totals and split policy. Verify the frozen image protocol and content digests before evaluating once. Keep raw and derived images private.
 

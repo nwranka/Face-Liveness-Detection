@@ -166,6 +166,42 @@ class TestCelebA(unittest.TestCase):
                     prepare_release(self.raw, self.out, audit_only=True, exclude_flagged=True)
                 meta.write_text(original)
 
+    def test_quarantine_preserves_test_and_compacts_every_split(self):
+        example_release(self.raw)
+        def copy_image(source, target):
+            (self.raw/"Data"/target).write_bytes((self.raw/"Data"/source).read_bytes())
+
+        copy_image("train/1/spoof/7.png", "train/2/spoof/7.png")
+        copy_image("train/1/spoof/7.png", "val/9/spoof/7.png")
+        copy_image("test/10/spoof/8.png", "train/3/spoof/1.png")
+        copy_image("test/10/spoof/2.png", "test/10/spoof/3.png")
+        with self.assertRaisesRegex(ValueError, "Duplicate face crop"):
+            prepare_release(self.raw, self.out)
+        self.assertFalse(self.out.exists())
+        report = prepare_release(self.raw, self.out, quarantine=True)
+        self.assertEqual(report["exclusions"], {
+            "train": {"conflicting_crop": 2, "matches_test_crop": 1},
+            "val": {"conflicting_crop": 1}, "test": {"conflicting_crop": 2}})
+        df, _ = load_prepared(self.out)
+        self.assertIn("Data/test/10/spoof/8.png", set(df.video_id))
+        self.assertEqual(len(df), 104)
+        for row in df.itertuples():
+            pixels = read_crop(row.path, row.frame_idx)
+            self.assertEqual(pixels[0, 0].tolist(), [int(row.subject_id), row.type_id, 170])
+
+    def test_identical_repeats_keep_one_crop(self):
+        example_release(self.raw)
+        path = self.raw/"Data/train/1/spoof"
+        (path/"repeat.png").write_bytes((path/"7.png").read_bytes())
+        (path/"repeat_BB.txt").write_bytes((path/"7_BB.txt").read_bytes())
+        label = self.raw/"metas/intra_test/train_label.json"
+        rows = json.loads(label.read_text())
+        rows["Data/train/1/spoof/repeat.png"] = rows["Data/train/1/spoof/7.png"]
+        label.write_text(json.dumps(rows))
+        report = prepare_release(self.raw, self.out)
+        self.assertEqual(report["exclusions"], {"train": {"duplicate_crop": 1}})
+        self.assertEqual(len(load_prepared(self.out)[0]), 110)
+
     def test_exclusions_and_mask_coverage(self):
         example_release(self.raw)
         (self.raw/"Data/train/1/spoof/1_BB.txt").write_text("")
