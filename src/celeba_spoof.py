@@ -14,6 +14,7 @@ import tempfile
 
 import numpy as np
 from PIL import Image, UnidentifiedImageError
+from tqdm.auto import tqdm
 
 from src.celeba_source import release
 
@@ -180,19 +181,13 @@ def check_coverage(summary):
             raise ValueError(f"No {cat} examples in the released test split for RQ2")
 
 
-def convert(read, labels, folder, excluded):
-    """Pack RGB crops by split. Never export raw faces into the code bundle."""
-    accepted, seen, rejected = [], {}, defaultdict(Counter)
+def convert(read, labels, folder, excluded, quarantine=False):
+    """Identify conflicts before finalizing any crop, including the first occurrence."""
+    pending = []
+    development, test = {}, {}
     with ExitStack() as stack:
         outputs = {s: stack.enter_context((folder/f"{s}.rgb").open("xb")) for s in SPLITS}
-        writer = csv.writer(stack.enter_context((folder/"protocol.csv").open("x", newline="")))
-        writer.writerow(["split", "video_id", "subject_id", "type_id", "category", "binary_label", "frame_idx"])
-        log = csv.writer(stack.enter_context((folder/"excluded.csv").open("x", newline="")))
-        log.writerow(["split", "path", "type_id", "reason"])
-        log.writerows(excluded)
-        for split, _, _, reason in excluded:
-            rejected[split][reason] += 1
-        for row in labels:
+        for row in tqdm(labels, desc="Checking face crops", disable=len(labels) < 1000):
             split, name, uid, kind, live = row
             reason = None
             try:
@@ -206,31 +201,69 @@ def convert(read, labels, folder, excluded):
                     pixels = crop_image(raw, read(name.rsplit(".", 1)[0]+"_BB.txt"))
                 except (FileNotFoundError, ValueError, UnidentifiedImageError, OverflowError):
                     reason = "unusable_box_or_image"
-            if not reason:
-                digest = hashlib.sha256(pixels).digest()
-                owner = (split, uid, kind)
-                if digest in seen:
-                    if seen[digest] != owner:
-                        raise ValueError("Duplicate face crop across identities, categories or splits")
-                    reason = "duplicate_crop"
-                seen[digest] = owner
             if reason:
-                rejected[split][reason] += 1
-                log.writerow((split, name, kind, reason))
+                excluded.append((split, name, kind, reason))
                 continue
-            output = outputs[split]
-            writer.writerow((split, name, uid, kind, TYPES[kind], live, output.tell()//STRIDE))
-            output.write(pixels)
-            accepted.append(row)
+            digest = hashlib.sha256(pixels).digest()
+            owners = test if split == "test" else development
+            owner = (split, uid, kind)
+            if owners.setdefault(digest, owner) != owner:
+                owners[digest] = None  # every copy in this group is ambiguous
+            outputs[split].write(pixels)
+            pending.append((row, digest))
+
+    if not quarantine and (None in test.values() or None in development.values()
+                           or not test.keys().isdisjoint(development)):
+        raise ValueError("Duplicate face crop across identities, categories or splits")
+
+    # Keep a unique test assignment in preference to any development copies.
+    # Compact the temporary files in place. The writer never passes the reader.
+    accepted, kept = [], set()
+    with ExitStack() as stack:
+        sources = {s: stack.enter_context((folder/f"{s}.rgb").open("rb")) for s in SPLITS}
+        outputs = {s: stack.enter_context((folder/f"{s}.rgb").open("r+b")) for s in SPLITS}
+        writer = csv.writer(stack.enter_context((folder/"protocol.csv").open("x", newline="")))
+        writer.writerow(["split", "video_id", "subject_id", "type_id", "category", "binary_label", "frame_idx"])
+        for row, digest in pending:
+            split, name, uid, kind, live = row
+            pixels = sources[split].read(STRIDE)
+            if len(pixels) != STRIDE:
+                raise ValueError("Truncated temporary crop")
+            owners = test if split == "test" else development
+            if split != "test" and digest in test:
+                reason = "matches_test_crop"
+            elif owners[digest] is None:
+                reason = "conflicting_crop"
+            elif digest in kept:
+                reason = "duplicate_crop"
+            else:
+                kept.add(digest)
+                output = outputs[split]
+                writer.writerow((split, name, uid, kind, TYPES[kind], live, output.tell()//STRIDE))
+                output.write(pixels)
+                accepted.append(row)
+                continue
+            excluded.append((split, name, kind, reason))
+        for output in outputs.values():
+            output.truncate()
+    rejected = defaultdict(Counter)
+    with (folder/"excluded.csv").open("x", newline="") as file:
+        log = csv.writer(file)
+        log.writerow(["split", "path", "type_id", "reason"])
+        log.writerows(excluded)
+    for split, _, _, reason in excluded:
+        rejected[split][reason] += 1
     return summarize(accepted), dict(rejected)
 
 
-def prepare_release(location, destination=DEFAULT, *, audit_only=False, exclude_flagged=False):
+def prepare_release(location, destination=DEFAULT, *, audit_only=False, exclude_flagged=False,
+                    quarantine=False):
     dest = Path(destination).resolve()
     if not audit_only and dest.exists():
         raise FileExistsError("Use a new prepared directory or reuse the existing one")
     with release(location) as read:
         labels, excluded, report = annotations(read, exclude_flagged)
+        report["crop_policy"] = "quarantine_conflicts" if quarantine else "strict"
         if audit_only:
             return report
         check_coverage(report["annotated"])
@@ -238,7 +271,7 @@ def prepare_release(location, destination=DEFAULT, *, audit_only=False, exclude_
         with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
             folder = Path(temp)/"prepared"
             folder.mkdir()
-            report["usable"], report["exclusions"] = convert(read, labels, folder, excluded)
+            report["usable"], report["exclusions"] = convert(read, labels, folder, excluded, quarantine)
             check_coverage(report["usable"])
             report["sha256"] = {p.name: checksum(p) for p in sorted(folder.iterdir())}
             (folder/"dataset_metadata.json").write_text(json.dumps(report, indent=2))
@@ -296,6 +329,9 @@ if __name__ == "__main__":
     parser.add_argument("--audit-only", action="store_true", help="Count annotations without reading images")
     parser.add_argument("--exclude-flagged-train", action="store_true",
                         help="Exclude type-7 attacks filed under live and test subjects from training")
+    parser.add_argument("--quarantine-conflicts", action="store_true",
+                        help="Exclude ambiguous crops and development copies of test images")
     args = parser.parse_args()
     print(json.dumps(prepare_release(args.raw, args.out, audit_only=args.audit_only,
-                                     exclude_flagged=args.exclude_flagged_train), indent=2))
+                                     exclude_flagged=args.exclude_flagged_train,
+                                     quarantine=args.quarantine_conflicts), indent=2))
