@@ -4,7 +4,7 @@ BRAC University · CSE425 / EEE474 · Neural Networks
 
 [Open in Colab](https://colab.research.google.com/github/nwranka/Face-Liveness-Detection/blob/dhrubo/src/Face_Liveness_CelebA_Spoof.ipynb) · [Notebook source](src/Face_Liveness_CelebA_Spoof.ipynb) · [Dataset audit](DATA_AUDIT.md) · [Contributions](CONTRIBUTIONS.md)
 
-**Current status** — The notebook and command line use CelebA-Spoof. The Colab importer verified both label files and assigned 430,072 training, 62,095 validation and 67,170 reserved test images before crop checks. See the [subject and exclusion counts](DATA_AUDIT.md#project-importer-verification). Strict mode stopped on identical replay crops assigned to different training subjects. Use the documented quarantine option for this release. Final usable counts are pending. The data loader and image metrics have been checked with disposable fixtures. No CelebA-Spoof model has been trained or evaluated. All older results describe the simulation.
+**Current status** — Colab verified all six private prepared files. The dataset contains **427,599 training, 61,527 validation and 67,163 reserved test images** after checking annotations, subject separation and exact crop duplicates. See the [dataset audit](DATA_AUDIT.md#verified-prepared-data) for the exclusions. The test set remains unscored. All earlier performance results describe the simulation.
 
 ## Prepare the data
 
@@ -22,11 +22,11 @@ The audit shows counts by split, including distinct subjects with type-10 masks.
 
 Open the notebook above in a fresh runtime and run the first cell to load the code from `dhrubo`. Record the printed revision for reproducibility. For an offline copy of the project code, run `python prepare_colab.py` locally to regenerate the single upload file `runs/celeba-switch/Face_Liveness_CelebA_Spoof.ipynb`. This notebook bundles the local Python modules and tests. It contains no images, model weights or previous results. Open it in Colab with **File → Upload notebook**.
 
-1. Start on CPU with **check**. Enable **CHECK_PIPELINE** to add two disposable training and evaluation tests.
+1. Choose a GPU runtime, then run **check**. Colab checks CUDA before each stage and prints the GPU model. Archive transfer, decoding, integrity checks and file operations still use the CPU and storage. Enable **CHECK_PIPELINE** to add two disposable training and evaluation tests.
 2. Set **RAW** to the private source location. Set **WORK** to a persistent private working directory for data, results and the test marker. When authorized, an accessible mounted shortcut to the [official Drive folder](https://drive.google.com/drive/folders/1OW_1bawO79pRqdVEVmBzp8HSxdSwln_Z) can supply the parts. Mounting a shortcut does not remove Drive quotas.
 3. For the audited release set **RAW** to `/content/drive/MyDrive/CelebA-Spoof-zips` and enable **EXCLUDE_FLAGGED_TRAIN** and **QUARANTINE_CONFLICTS**. Run **audit**, **prepare** and **inspect** separately. Check the [expected exclusion counts](DATA_AUDIT.md) before preparing. Preparation refuses to overwrite an existing dataset. The inspection gallery uses only training images. Leave **SHOW_IMAGES** disabled in any notebook that might be shared.
 4. For the 74-part archive, enable **LOCAL_CACHE** in Colab with a persistent private **WORK** folder such as `/content/drive/MyDrive/FaceLiveness`. Allow roughly 102 GB of free runtime disk during preparation and about 23 GB during training. If a transfer is interrupted, rerun preparation in the same runtime to reuse completed parts. Once a verified dataset exists, skip preparation.
-5. Switch to GPU for **train** with a unique run name. Review validation curves. Use the same prepared files and run name for **evaluate** once after choosing the final model. Use **review** thereafter. A new run name does not make the test set unseen again.
+5. Run **train** with a unique run name. Review validation curves. Use the same prepared files and run name for **evaluate** once after choosing the final model. Use **review** thereafter. A new run name does not make the test set unseen again.
 
 ## Run locally
 

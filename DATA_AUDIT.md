@@ -1,6 +1,6 @@
 # CelebA-Spoof · Data readiness
 
-**Archive and annotations checked on December 31, 2026. Image decoding is pending.** The [authors’ repository](https://github.com/ZhangYuanhan-AI/CelebA-Spoof) describes 625,537 images from 10,177 subjects. These figures describe the publication. The downloaded and usable counts must come from the local audit. In [issue 22](https://github.com/ZhangYuanhan-AI/CelebA-Spoof/issues/22), the authors explain that some test data were withheld.
+**Archive and annotations checked on December 31, 2026. Crops and the private Drive copy were verified on January 1, 2027.** The [authors’ repository](https://github.com/ZhangYuanhan-AI/CelebA-Spoof) describes 625,537 images from 10,177 subjects. These figures describe the publication. The downloaded and usable counts must come from the local audit. In [issue 22](https://github.com/ZhangYuanhan-AI/CelebA-Spoof/issues/22), the authors explain that some test data were withheld.
 
 ## Read-only Colab audit
 
@@ -33,7 +33,19 @@ The first strict conversion stopped after 9,722 accepted crops. Two different tr
 - Within development or within test, exclude all copies if the subject, split or attack type differs. Keep the first copy of an unambiguous repeat.
 - Log the removed paths and reasons privately. Report counts separately. This check detects exact matches only. It cannot detect near duplicates.
 
-These are annotation counts. The crop checks can reduce them. No test predictions were generated in this audit.
+### Verified prepared data
+
+The Colab run checked 559,337 candidates with [the quarantine importer](https://github.com/nwranka/Face-Liveness-Detection/commit/188f4c8cdeece6aeb135d00be539842a83c282a4). The table counts images after the annotation exclusions above. Repeats are redundant copies within an unambiguous group. Conflicts include every member of an ambiguous group.
+
+| Split | Candidates | Repeats | Conflicts | Unusable image or box | Retained | Subjects | Mask subjects |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Train | 430,072 | 1,374 | 1,098 | 1 | 427,599 | 7,165 | 728 |
+| Validation | 62,095 | 395 | 173 | 0 | 61,527 | 1,024 | 82 |
+| Test | 67,170 | 7 | 0 | 0 | 67,163 | 1,004 | 100 |
+| Total | 559,337 | 1,776 | 1,271 | 1 | 556,289 | 9,193 | 910 |
+
+No development crop matched a test crop. Seven repeated test images were removed, so the evaluation denominator differs from the full release. Every subject remained in the same split. Colab reloaded the private Drive copy, verified file hashes and checked image indices, category counts and disjoint subject IDs before accepting it. No test predictions were generated.
+
 
 ## Import rules
 

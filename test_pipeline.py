@@ -1,4 +1,4 @@
-"""End-to-end CPU check with tiny temporary HDF5 fixtures, never study data."""
+"""End-to-end pipeline checks with tiny temporary HDF5 fixtures, never study data."""
 import contextlib
 import csv
 import importlib.util
@@ -13,8 +13,17 @@ import numpy as np
 
 @unittest.skipUnless(importlib.util.find_spec("torch"), "Requires the Colab/PyTorch environment")
 class TestPipeline(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if os.getenv("LIVENESS_TEST_CUDA") == "1":
+            import torch
+            if not torch.cuda.is_available():
+                raise RuntimeError("Colab integration tests require a CUDA device")
+            print("Integration tests on", torch.cuda.get_device_name())
+        else:
+            os.environ["CUDA_VISIBLE_DEVICES"] = ""
+
     def test_temporary_run(self):
-        os.environ["CUDA_VISIBLE_DEVICES"] = ""
         import h5py
         import torch
         from src import run_pipeline as pipeline
@@ -54,7 +63,6 @@ class TestPipeline(unittest.TestCase):
                 pipeline.evaluate(*data)
 
     def test_celeba_image_workflow(self):
-        os.environ["CUDA_VISIBLE_DEVICES"] = ""
         import torch
         from src import run_pipeline as pipeline
         from src.celeba_spoof import prepare_release
