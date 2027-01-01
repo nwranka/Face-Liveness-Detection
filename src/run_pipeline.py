@@ -142,7 +142,7 @@ def loader(cfg, frames, split):
     dataset = WMCAFrameDataset(rows, transform=train_tf if training else eval_tf,
                                cropper=FaceCropper(assume_precropped=True))
     return DataLoader(dataset, batch_size=cfg.batch_size, shuffle=training,
-                      num_workers=cfg.num_workers)
+                      num_workers=cfg.num_workers, pin_memory=get_device().type == "cuda")
 
 
 def train(cfg, frames, details):

@@ -177,9 +177,10 @@ def train_and_freeze(
             scaler.update()
 
             bs = int(y.shape[0])
-            running_loss += float(loss.item()) * bs
+            batch_loss = loss.item()
+            running_loss += batch_loss * bs
             seen += bs
-            pbar.set_postfix(loss=f"{loss.item():.4f}")
+            pbar.set_postfix(loss=f"{batch_loss:.4f}", refresh=False)
 
         train_loss = running_loss / max(1, seen)
 
